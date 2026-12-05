@@ -1,147 +1,294 @@
-# Three-Tier Application on AWS EKS
+<div align="center">
 
-Deployed and maintained by **Swapnil Aher** ([@Swapnilaher2004](https://github.com/Swapnilaher2004)).
+<img src="docs/banner.svg" alt="Three-Tier Application on Amazon EKS" width="100%"/>
 
-> **Credits:** This project is based on [LondheShubham153/three-tier-application](https://github.com/LondheShubham153/three-tier-application) by Shubham Londhe, with contributions from Madhup Pandey, Rohan Rustagi, Aman Pathak and Uday Koyande.
+<br/>
 
-## Prerequisites
-- Basic knowledge of Docker, and AWS services.
-- An AWS account with necessary permissions.
+![AWS](https://img.shields.io/badge/AWS-EKS-FF9900?style=for-the-badge&logo=amazonwebservices&logoColor=white)
+![Kubernetes](https://img.shields.io/badge/Kubernetes-326CE5?style=for-the-badge&logo=kubernetes&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+![React](https://img.shields.io/badge/React-17-61DAFB?style=for-the-badge&logo=react&logoColor=black)
+![Node.js](https://img.shields.io/badge/Node.js-Express-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-4.4-47A248?style=for-the-badge&logo=mongodb&logoColor=white)
 
-## Challenge Steps
-- [Application Code](#application-code)
-- [Jenkins Pipeline Code](#jenkins-pipeline-code)
-- [Jenkins Server Terraform](#jenkins-server-terraform)
-- [Kubernetes Manifests Files](#kubernetes-manifests-files)
-- [Project Details](#project-details)
+**A containerised MERN-style To-Do application deployed as three independent tiers on Amazon EKS,
+exposed through an AWS Application Load Balancer and images served from Amazon ECR.**
 
-## Application Code
-The `Application-Code` directory contains the source code for the Three-Tier Web Application. Dive into this directory to explore the frontend and backend implementations.
+[Architecture](#-architecture) •
+[Tech Stack](#-tech-stack) •
+[Kubernetes Design](#-kubernetes-design) •
+[Deploy](#-deployment-guide) •
+[API](#-rest-api) •
+[Learnings](#-key-learnings) •
+[Roadmap](#-roadmap)
 
-## Jenkins Pipeline Code
-In the `Jenkins-Pipeline-Code` directory, you'll find Jenkins pipeline scripts. These scripts automate the CI/CD process, ensuring smooth integration and deployment of your application.
+</div>
 
-## Jenkins Server Terraform
-Explore the `Jenkins-Server-TF` directory to find Terraform scripts for setting up the Jenkins Server on AWS. These scripts simplify the infrastructure provisioning process.
+---
 
-## Kubernetes Manifests Files
-The `Kubernetes-Manifests-Files` directory holds Kubernetes manifests for deploying your application on AWS EKS. Understand and customize these files to suit your project needs.
+## 📌 Overview
 
-## Project Details
-🛠️ **Tools Explored:**
-- Terraform & AWS CLI for AWS infrastructure
-- Jenkins, Sonarqube, Terraform, Kubectl, and more for CI/CD setup
-- Helm, Prometheus, and Grafana for Monitoring
-- ArgoCD for GitOps practices
+This project demonstrates how a classic **three-tier web application** is packaged, deployed and operated on **AWS** using cloud-native practices:
 
-🚢 **High-Level Overview:**
-- IAM User setup & Terraform magic on AWS
-- Jenkins deployment with AWS integration
-- EKS Cluster creation & Load Balancer configuration
-- Private ECR repositories for secure image management
-- Helm charts for efficient monitoring setup
-- GitOps with ArgoCD - the cherry on top!
+| Tier | Technology | Runs as | Exposed via |
+|------|-----------|---------|-------------|
+| 🎨 **Presentation** | React 17 + Material-UI | `Deployment` (frontend) | ALB → `/` |
+| ⚙️ **Application** | Node.js + Express REST API | `Deployment` (2 replicas, health-checked) | ALB → `/api` |
+| 🗄️ **Data** | MongoDB 4.4 | `Deployment` + `PersistentVolume` | `ClusterIP` only (private) |
 
-📈 **The journey covered everything from setting up tools to deploying a Three-Tier app, ensuring data persistence, and implementing CI/CD pipelines.**
+Each tier is built into its own Docker image, pushed to a **private Amazon ECR** repository, and scheduled on an **EKS** cluster. A single **AWS Load Balancer Controller**–managed Ingress routes public traffic, while the database stays unreachable from the internet.
 
-## Getting Started
-To get started with this project, refer to our [comprehensive guide](https://amanpathakdevops.medium.com/advanced-end-to-end-devsecops-kubernetes-three-tier-project-using-aws-eks-argocd-prometheus-fbbfdb956d1a) that walks you through IAM user setup, infrastructure provisioning, CI/CD pipeline configuration, EKS cluster creation, and more.
+---
 
-### Step 1: IAM Configuration
-- Create a user `eks-admin` with `AdministratorAccess`.
-- Generate Security Credentials: Access Key and Secret Access Key.
+## 🏗️ Architecture
 
-### Step 2: EC2 Setup
-- Launch an Ubuntu instance in your favourite region (eg. region `us-west-2`).
-- SSH into the instance from your local machine.
+```mermaid
+flowchart LR
+    U([👤 User]) -->|HTTP :80| ALB[["⚖️ AWS Application<br/>Load Balancer"]]
 
-### Step 3: Install AWS CLI v2
-``` shell
-curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
-sudo apt install unzip
-unzip awscliv2.zip
-sudo ./aws/install -i /usr/local/aws-cli -b /usr/local/bin --update
-aws configure
+    subgraph AWS["☁️ AWS Cloud"]
+        ECR[("📦 Amazon ECR<br/>frontend / backend images")]
+        ALB
+        subgraph EKS["☸️ Amazon EKS Cluster — namespace: three-tier"]
+            ING{{Ingress<br/>ingressClass: alb}}
+            subgraph T1["Presentation tier"]
+                FE[React Frontend<br/>:3000]
+            end
+            subgraph T2["Application tier"]
+                API1[Express API<br/>replica 1 :3500]
+                API2[Express API<br/>replica 2 :3500]
+            end
+            subgraph T3["Data tier"]
+                DB[(MongoDB<br/>:27017)]
+                PV[/PersistentVolume 1Gi/]
+            end
+            SEC[[🔐 Secret: mongo-sec]]
+        end
+    end
+
+    ALB --> ING
+    ING -->|"/"| FE
+    ING -->|"/api"| API1 & API2
+    API1 & API2 -->|mongodb-svc| DB
+    DB --- PV
+    SEC -.credentials.-> API1 & API2 & DB
+    ECR -.image pull.-> FE & API1 & API2
 ```
 
-### Step 4: Install Docker
-``` shell
-sudo apt-get update
-sudo apt install docker.io
-docker ps
-sudo chown $USER /var/run/docker.sock
+**Request flow:** Browser → ALB → Ingress path rule → `frontend` Service (UI) or `api` Service (REST) → `mongodb-svc` → MongoDB pod backed by a persistent volume.
+
+---
+
+## 🧰 Tech Stack
+
+<p align="left">
+  <img src="https://skillicons.dev/icons?i=aws,kubernetes,docker,react,nodejs,express,mongodb,materialui,linux,bash&perline=10" alt="tech stack icons"/>
+</p>
+
+| Category | Tools |
+|----------|-------|
+| **Cloud** | Amazon EKS, Amazon ECR, AWS Application Load Balancer, IAM (IRSA / OIDC), EC2 |
+| **Orchestration** | Kubernetes — Deployments, Services, Ingress, Secrets, PV / PVC, Namespaces, Probes |
+| **Containers** | Docker (multi-service images) |
+| **Frontend** | React 17, Material-UI, Axios |
+| **Backend** | Node.js, Express, Mongoose, CORS |
+| **Database** | MongoDB 4.4 (WiredTiger) |
+| **CLI tooling** | `aws`, `eksctl`, `kubectl`, `helm` |
+
+---
+
+## 📂 Project Structure
+
+```text
+Three-Tier-Application/
+├── Application-Code/
+│   ├── frontend/                 # React UI (Material-UI, Axios)
+│   │   ├── src/
+│   │   │   ├── App.js            # To-Do UI
+│   │   │   ├── Tasks.js          # State + CRUD handlers
+│   │   │   └── services/taskServices.js   # API client (REACT_APP_BACKEND_URL)
+│   │   └── Dockerfile
+│   └── backend/                  # Express REST API
+│       ├── index.js              # App entry, /ok health endpoint
+│       ├── db.js                 # Mongo connection (env-driven, optional auth)
+│       ├── models/task.js        # Mongoose schema
+│       ├── routes/tasks.js       # CRUD routes
+│       └── Dockerfile
+├── Kubernetes-Manifests-file/
+│   ├── Frontend/                 # deployment.yaml, service.yaml
+│   ├── Backend/                  # deployment.yaml, service.yaml
+│   ├── Database/                 # deployment, service, secrets, pv, pvc
+│   └── ingress.yaml              # ALB ingress with path-based routing
+└── docs/
+    └── banner.svg
 ```
 
-### Step 5: Install kubectl
-``` shell
-curl -o kubectl https://amazon-eks.s3.us-west-2.amazonaws.com/1.19.6/2021-01-05/bin/linux/amd64/kubectl
-chmod +x ./kubectl
-sudo mv ./kubectl /usr/local/bin
-kubectl version --short --client
+---
+
+## ☸️ Kubernetes Design
+
+Design decisions worth highlighting:
+
+- **🧩 Namespace isolation:** all resources live in the `three-tier` namespace.
+- **🔁 Zero-downtime rollouts:** frontend and API use `RollingUpdate` with `maxSurge: 1` / `maxUnavailable: 25%`.
+- **❤️ Self-healing:** the API defines **liveness** and **readiness** probes on `GET /ok`, so Kubernetes restarts unhealthy pods and only sends traffic to ready ones.
+- **📈 High availability:** the API tier runs **2 replicas** behind a `ClusterIP` Service.
+- **🔐 Secret management:** MongoDB credentials are stored in a Kubernetes `Secret` and injected through `secretKeyRef`, not hard-coded in the images.
+- **💾 Data persistence:** MongoDB mounts a `PersistentVolumeClaim`, so tasks survive pod restarts.
+- **🔒 Private database:** MongoDB is reachable only inside the cluster (`ClusterIP`). Only the Ingress is public.
+- **⚖️ Layer-7 routing:** one ALB with path rules (`/` → frontend, `/api` → backend) and `target-type: ip`, which sends traffic straight to pod IPs.
+- **📦 Private registry:** images are pulled from **Amazon ECR** using an `imagePullSecret`.
+
+---
+
+## 🚀 Deployment Guide
+
+> Replace `<REGION>`, `<ACCOUNT_ID>` and `<CLUSTER_NAME>` with your own values.
+
+### 1️⃣ Prerequisites
+
+| Tool | Purpose |
+|------|---------|
+| AWS account + IAM user/role | EKS, ECR, ALB permissions |
+| `aws` CLI v2 | AWS authentication |
+| `docker` | Build images |
+| `kubectl` | Manage the cluster |
+| `eksctl` | Create the EKS cluster |
+| `helm` | Install the AWS Load Balancer Controller |
+
+### 2️⃣ Build & push images to ECR
+
+```bash
+aws ecr create-repository --repository-name frontend --region <REGION>
+aws ecr create-repository --repository-name backend  --region <REGION>
+
+aws ecr get-login-password --region <REGION> | \
+  docker login --username AWS --password-stdin <ACCOUNT_ID>.dkr.ecr.<REGION>.amazonaws.com
+
+docker build -t <ACCOUNT_ID>.dkr.ecr.<REGION>.amazonaws.com/frontend:latest Application-Code/frontend
+docker build -t <ACCOUNT_ID>.dkr.ecr.<REGION>.amazonaws.com/backend:latest  Application-Code/backend
+docker push <ACCOUNT_ID>.dkr.ecr.<REGION>.amazonaws.com/frontend:latest
+docker push <ACCOUNT_ID>.dkr.ecr.<REGION>.amazonaws.com/backend:latest
 ```
 
-### Step 6: Install eksctl
-``` shell
-curl --silent --location "https://github.com/weaveworks/eksctl/releases/latest/download/eksctl_$(uname -s)_amd64.tar.gz" | tar xz -C /tmp
-sudo mv /tmp/eksctl /usr/local/bin
-eksctl version
-```
+> Update the `image:` fields in `Frontend/deployment.yaml` and `Backend/deployment.yaml` to point at your registry.
 
-### Step 7: Setup EKS Cluster
-``` shell
-eksctl create cluster --name three-tier-cluster --region us-west-2 --node-type t2.medium --nodes-min 2 --nodes-max 2
-aws eks update-kubeconfig --region us-west-2 --name three-tier-cluster
+### 3️⃣ Create the EKS cluster
+
+```bash
+eksctl create cluster --name <CLUSTER_NAME> --region <REGION> \
+  --node-type t3.medium --nodes-min 2 --nodes-max 2
+aws eks update-kubeconfig --region <REGION> --name <CLUSTER_NAME>
 kubectl get nodes
 ```
 
-### Step 8: Run Manifests
-``` shell
-kubectl create namespace workshop
-kubectl apply -f .
-kubectl delete -f .
-```
+### 4️⃣ Install the AWS Load Balancer Controller
 
-### Step 9: Install AWS Load Balancer
-``` shell
+```bash
 curl -O https://raw.githubusercontent.com/kubernetes-sigs/aws-load-balancer-controller/v2.5.4/docs/install/iam_policy.json
 aws iam create-policy --policy-name AWSLoadBalancerControllerIAMPolicy --policy-document file://iam_policy.json
-eksctl utils associate-iam-oidc-provider --region=us-west-2 --cluster=three-tier-cluster --approve
-eksctl create iamserviceaccount --cluster=three-tier-cluster --namespace=kube-system --name=aws-load-balancer-controller --role-name AmazonEKSLoadBalancerControllerRole --attach-policy-arn=arn:aws:iam::626072240565:policy/AWSLoadBalancerControllerIAMPolicy --approve --region=us-west-2
-```
 
-### Step 10: Deploy AWS Load Balancer Controller
-``` shell
-sudo snap install helm --classic
-helm repo add eks https://aws.github.io/eks-charts
-helm repo update eks
-helm install aws-load-balancer-controller eks/aws-load-balancer-controller -n kube-system --set clusterName=my-cluster --set serviceAccount.create=false --set serviceAccount.name=aws-load-balancer-controller
+eksctl utils associate-iam-oidc-provider --region <REGION> --cluster <CLUSTER_NAME> --approve
+eksctl create iamserviceaccount --cluster <CLUSTER_NAME> --region <REGION> \
+  --namespace kube-system --name aws-load-balancer-controller \
+  --role-name AmazonEKSLoadBalancerControllerRole \
+  --attach-policy-arn arn:aws:iam::<ACCOUNT_ID>:policy/AWSLoadBalancerControllerIAMPolicy --approve
+
+helm repo add eks https://aws.github.io/eks-charts && helm repo update eks
+helm install aws-load-balancer-controller eks/aws-load-balancer-controller -n kube-system \
+  --set clusterName=<CLUSTER_NAME> \
+  --set serviceAccount.create=false \
+  --set serviceAccount.name=aws-load-balancer-controller
 kubectl get deployment -n kube-system aws-load-balancer-controller
-kubectl apply -f full_stack_lb.yaml
 ```
 
-### Cleanup
-- To delete the EKS cluster:
-``` shell
-eksctl delete cluster --name three-tier-cluster --region us-west-2
-```
-- To clean up rest of the stuff and not incure any cost
-```
-Stop or Terminate the EC2 instance created in step 2.
-Delete the Load Balancer created in step 9 and 10.
-Go to EC2 console, access security group section and delete security groups created in previous steps
+### 5️⃣ Deploy the application
+
+```bash
+kubectl create namespace three-tier
+
+kubectl create secret docker-registry ecr-registry-secret -n three-tier \
+  --docker-server=<ACCOUNT_ID>.dkr.ecr.<REGION>.amazonaws.com \
+  --docker-username=AWS \
+  --docker-password=$(aws ecr get-login-password --region <REGION>)
+
+cd Kubernetes-Manifests-file
+kubectl apply -f Database/
+kubectl apply -f Backend/
+kubectl apply -f Frontend/
+kubectl apply -f ingress.yaml
+
+kubectl get pods,svc,ingress -n three-tier
 ```
 
-## Contribution Guidelines
-- Fork the repository and create your feature branch.
-- Deploy the application, adding your creative enhancements.
-- Ensure your code adheres to the project's style and contribution guidelines.
-- Submit a Pull Request with a detailed description of your changes.
+Open the **ADDRESS** shown by `kubectl get ingress -n three-tier` (or point your domain's DNS record at it) and the To-Do app loads. 🎉
 
-## Rewards
-- Successful PR merges will be eligible for exciting prizes!
+### 🧹 Cleanup (avoid AWS charges)
 
-## Support
-For any queries or issues, please open an issue in the repository.
+```bash
+kubectl delete namespace three-tier
+helm uninstall aws-load-balancer-controller -n kube-system
+eksctl delete cluster --name <CLUSTER_NAME> --region <REGION>
+```
 
 ---
-Happy Learning! 🚀👨‍💻👩‍💻
+
+## 🔌 REST API
+
+Base path: `/api/tasks`
+
+| Method | Endpoint | Description | Body |
+|:------:|----------|-------------|------|
+| `GET` | `/api/tasks` | List all tasks | — |
+| `POST` | `/api/tasks` | Create a task | `{ "task": "Learn EKS" }` |
+| `PUT` | `/api/tasks/:id` | Update a task | `{ "completed": true }` |
+| `DELETE` | `/api/tasks/:id` | Delete a task | — |
+| `GET` | `/ok` | Health check (used by K8s probes) | — |
+
+**Environment variables (backend):** `MONGO_CONN_STR`, `USE_DB_AUTH`, `MONGO_USERNAME`, `MONGO_PASSWORD`, `PORT` (default `3500`)
+**Environment variables (frontend):** `REACT_APP_BACKEND_URL`
+
+---
+
+## 💡 Key Learnings
+
+- How **Ingress + AWS Load Balancer Controller** turn Kubernetes routing rules into a real AWS ALB, and why `target-type: ip` matters on EKS.
+- Using **IRSA (IAM Roles for Service Accounts)** through an OIDC provider, so in-cluster controllers get AWS permissions without static keys.
+- Why **readiness and liveness probes** are separate, and how they make rolling updates safe.
+- Wiring **Secrets → environment variables** and keeping the database private behind a `ClusterIP` Service.
+- Pulling from **private ECR** registries with `imagePullSecrets`.
+- **Cost control:** cleaning up clusters, load balancers and volumes when you're done.
+
+---
+
+## 🗺️ Roadmap
+
+- [ ] **Infrastructure as Code:** provision VPC + EKS with Terraform
+- [ ] **CI/CD:** GitHub Actions / Jenkins pipeline to build, scan and push images
+- [ ] **DevSecOps:** SonarQube, Trivy image scanning, OWASP dependency check
+- [ ] **GitOps:** continuous delivery with ArgoCD
+- [ ] **Observability:** Prometheus + Grafana via Helm
+- [ ] **Hardening:** move secrets to AWS Secrets Manager (External Secrets), use EBS CSI `StorageClass` instead of `hostPath`, multi-stage Docker builds on a current Node LTS, HTTPS with ACM
+- [ ] **Scaling:** Horizontal Pod Autoscaler for the API tier
+
+---
+
+## 🙏 Credits
+
+This project is based on [LondheShubham153/three-tier-application](https://github.com/LondheShubham153/three-tier-application) by **Shubham Londhe**, with contributions from Madhup Pandey, Rohan Rustagi, Aman Pathak and Uday Koyande.
+Deployed, documented and extended by **Swapnil Aher**.
+
+---
+
+<div align="center">
+
+### 👨‍💻 Author
+
+**Swapnil Aher**
+*DevOps & Cloud Engineer*
+
+[![GitHub](https://img.shields.io/badge/GitHub-Swapnilaher2004-181717?style=for-the-badge&logo=github)](https://github.com/Swapnilaher2004)
+
+⭐ **If you found this project useful, consider giving it a star!** ⭐
+
+</div>
