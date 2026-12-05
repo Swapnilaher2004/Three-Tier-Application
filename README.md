@@ -15,6 +15,7 @@
 exposed through an AWS Application Load Balancer and images served from Amazon ECR.**
 
 [Architecture](#-architecture) •
+[Proof](#-proof-of-work) •
 [Tech Stack](#-tech-stack) •
 [Kubernetes Design](#-kubernetes-design) •
 [Deploy](#-deployment-guide) •
@@ -119,9 +120,27 @@ Three-Tier-Application/
 │   ├── Backend/                  # deployment.yaml, service.yaml
 │   ├── Database/                 # deployment, service, secrets, pv, pvc
 │   └── ingress.yaml              # ALB ingress with path-based routing
+├── Screenshot-proof/             # console + kubectl screenshots from the live deployment
+├── Video-proof/                  # screen recording walkthrough
 └── docs/
     └── banner.svg
 ```
+
+---
+
+## 📸 Proof of Work
+
+Deployed on my own AWS account in Mumbai (`ap-south-1`): images pushed to my private ECR, running on an EKS cluster, and exposed through an ALB created by the Ingress.
+
+🎬 **Screen recording:** [Video-proof/Three-tier-app.mp4](Video-proof/Three-tier-app.mp4)
+
+<table>
+<tr><td align="center" width="50%"><a href="Screenshot-proof/01-ecr-private-repositories.png"><img src="Screenshot-proof/01-ecr-private-repositories.png" alt="Private Amazon ECR repositories for the frontend and backend images"/></a><br/><sub>Private Amazon ECR repositories for the frontend and backend images</sub></td><td align="center" width="50%"><a href="Screenshot-proof/02-eks-cluster-active.png"><img src="Screenshot-proof/02-eks-cluster-active.png" alt="EKS cluster <code>three-tier-cluster</code> active (Kubernetes 1.37)"/></a><br/><sub>EKS cluster <code>three-tier-cluster</code> active (Kubernetes 1.37)</sub></td></tr>
+<tr><td align="center" width="50%"><a href="Screenshot-proof/03-kubectl-get-pods.png"><img src="Screenshot-proof/03-kubectl-get-pods.png" alt="All pods running in the <code>three-tier</code> namespace: 2× API, frontend, MongoDB"/></a><br/><sub>All pods running in the <code>three-tier</code> namespace: 2× API, frontend, MongoDB</sub></td><td align="center" width="50%"><a href="Screenshot-proof/04-kubectl-get-deployments.png"><img src="Screenshot-proof/04-kubectl-get-deployments.png" alt="Deployments ready: api 2/2, frontend 1/1, mongodb 1/1"/></a><br/><sub>Deployments ready: api 2/2, frontend 1/1, mongodb 1/1</sub></td></tr>
+<tr><td align="center" width="50%"><a href="Screenshot-proof/05-kubectl-get-services.png"><img src="Screenshot-proof/05-kubectl-get-services.png" alt="ClusterIP services: api :3500, frontend :3000, mongodb-svc :27017"/></a><br/><sub>ClusterIP services: api :3500, frontend :3000, mongodb-svc :27017</sub></td><td align="center" width="50%"><a href="Screenshot-proof/06-kubectl-get-ingress.png"><img src="Screenshot-proof/06-kubectl-get-ingress.png" alt="Ingress <code>mainlb</code> (class <code>alb</code>) with its ALB address"/></a><br/><sub>Ingress <code>mainlb</code> (class <code>alb</code>) with its ALB address</sub></td></tr>
+<tr><td align="center" width="50%"><a href="Screenshot-proof/07-alb-created-by-ingress.png"><img src="Screenshot-proof/07-alb-created-by-ingress.png" alt="Internet-facing ALB provisioned by the AWS Load Balancer Controller across 3 AZs"/></a><br/><sub>Internet-facing ALB provisioned by the AWS Load Balancer Controller across 3 AZs</sub></td><td align="center" width="50%"><a href="Screenshot-proof/08-alb-listeners-and-rules.png"><img src="Screenshot-proof/08-alb-listeners-and-rules.png" alt="ALB HTTP:80 listener with path-based routing rules"/></a><br/><sub>ALB HTTP:80 listener with path-based routing rules</sub></td></tr>
+<tr><td align="center" width="50%"><a href="Screenshot-proof/09-alb-target-groups.png"><img src="Screenshot-proof/09-alb-target-groups.png" alt="IP-mode target groups for the API (3500) and frontend (3000)"/></a><br/><sub>IP-mode target groups for the API (3500) and frontend (3000)</sub></td><td align="center" width="50%"><a href="Screenshot-proof/10-todo-app-live.png"><img src="Screenshot-proof/10-todo-app-live.png" alt="The To-Do app live through the ALB"/></a><br/><sub>The To-Do app live through the ALB</sub></td></tr>
+</table>
 
 ---
 
