@@ -273,12 +273,7 @@ Base path: `/api/tasks`
 
 ---
 
-## 🙏 Credits
 
-This project is based on [LondheShubham153/three-tier-application](https://github.com/LondheShubham153/three-tier-application) by **Shubham Londhe**, with contributions from Madhup Pandey, Rohan Rustagi, Aman Pathak and Uday Koyande.
-Deployed, documented and extended by **Swapnil Aher**.
-
----
 
 <div align="center">
 
